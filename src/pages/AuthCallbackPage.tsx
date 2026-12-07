@@ -43,7 +43,7 @@ export function AuthCallbackPage() {
     <div className="pb-app">
       <header className="pb-header"><div className="pb-wrap pb-mast"><Brand to="/" /></div></header>
       <main className="pb-wrap pb-main pb-page-status">
-        <div className="pb-status-card" role={error ? 'alert' : 'status'}>
+        <div className="pb-status-card pb-concept2-status" role={error ? 'alert' : 'status'}>
           {error ? <AlertTriangle aria-hidden="true" /> : <LoadingSpinner size="lg" />}
           <h1>{error ? 'Couldn’t connect Concept2' : 'Connecting Concept2'}</h1>
           {error && <><p>{error}</p><Link className="pb-button pb-primary" to={user ? '/dashboard' : '/'}>Continue to PB Dash</Link></>}
