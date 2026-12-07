@@ -3,9 +3,8 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { accountDeletionRef } from './accountDeletionState';
-import { concept2AttemptRef } from './concept2Connection';
+import { concept2AttemptRef, guestAccessRef } from './concept2Connection';
 import { concept2TokenRef } from './concept2Tokens';
-import { workoutSyncRef } from './workoutSyncLock';
 
 // A signed Firebase ID token can remain valid for an hour after Auth deletion.
 const staleSessionGuardMs = 2 * 60 * 60 * 1000;
@@ -24,10 +23,6 @@ export const deleteUserAccount = onCall<{ userId: string }>({ timeoutSeconds: 30
       const status = await tx.get(deletion);
       if (status.exists) return Boolean(status.get('expireAt'));
 
-      const syncState = await tx.get(workoutSyncRef(uid));
-      if (syncState.get('lease.expiresAt') > Date.now()) {
-        throw new HttpsError('aborted', 'A workout sync, PR rebuild or image upload is running. Try again shortly.');
-      }
       tx.create(deletion, { startedAt: FieldValue.serverTimestamp() });
       return false;
     });
@@ -42,6 +37,7 @@ export const deleteUserAccount = onCall<{ userId: string }>({ timeoutSeconds: 30
     const batch = db.batch();
     batch.delete(concept2TokenRef(uid));
     batch.delete(concept2AttemptRef(uid));
+    batch.delete(guestAccessRef(uid));
     await batch.commit();
     await db.recursiveDelete(db.collection('users').doc(uid));
 

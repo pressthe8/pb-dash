@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Image as ImageIcon, Loader2, ExternalLink, Copy, RefreshCw } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
-import { CloudFunctionsService } from '../services/cloudFunctions';
+import { Download, Image as ImageIcon, Loader2, RefreshCw } from 'lucide-react';
 import { PRStats, SportType, SPORT_MAPPING } from '../types/personalRecords';
 import { formatTime } from '../utils/timeFormatting';
 import { formatWorkoutDate, seasonEndYear } from '../../functions/src/workoutCalendar';
@@ -68,14 +66,10 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
   userDisplayName = 'Athlete'
 }) => {
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
-  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const previewImageUrl = uploadedImageUrl || generatedImageUrl;
+  const [imageError, setImageError] = useState<string | null>(null);
+  const previewImageUrl = generatedImageUrl;
 
-  const { user } = useAuth();
-  const cloudFunctions = CloudFunctionsService.getInstance();
 
   // Get current season identifier
   const getCurrentSeason = (): string => {
@@ -123,7 +117,7 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
 
   const generateImage = async () => {
     setIsGenerating(true);
-    setUploadError(null);
+    setImageError(null);
     
     try {
       // DYNAMIC: Get only events with data
@@ -232,58 +226,15 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
       const imageUrl = canvas.toDataURL('image/png');
       setGeneratedImageUrl(imageUrl);
       
-      // Automatically upload to Firebase Storage
-      if (user?.uid) {
-        setIsUploading(true);
-        try {
-          const uploadResult = await cloudFunctions.uploadPbGrid(user.uid, imageUrl, selectedSport);
-          setUploadedImageUrl(uploadResult.imageUrl);
-          console.log('Image uploaded to Firebase Storage:', uploadResult.imageUrl);
-        } catch (uploadError) {
-          console.error('Error uploading image:', uploadError);
-          setUploadError(uploadError instanceof Error ? uploadError.message : 'Failed to upload image');
-        } finally {
-          setIsUploading(false);
-        }
-      }
-      
-      console.log(`Dynamic image generated: ${canvas.width}x${canvas.height} with ${availableEvents.length} events using Verdana font`);
     } catch (error) {
       console.error('Error generating image:', error);
-      setUploadError('Failed to generate image');
+      setImageError('Failed to generate image');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const downloadImage = () => {
-    const imageUrl = uploadedImageUrl || generatedImageUrl;
-    if (!imageUrl) return;
-
-    const link = document.createElement('a');
-    const cleanName = userDisplayName.replace(/\s+/g, '_').toLowerCase();
-    link.download = `${cleanName}_pbdash_grid.png`;
-    link.href = imageUrl;
-    link.click();
-  };
-
-  const openImageUrl = () => {
-    if (!uploadedImageUrl) return;
-    window.open(uploadedImageUrl, '_blank');
-  };
-
-  const copyBBCode = async () => {
-    if (!uploadedImageUrl) return;
-
-    const bbCode = `[url=https://pbdash.com][img]${uploadedImageUrl}[/img][/url]`;
-    
-    try {
-      await navigator.clipboard.writeText(bbCode);
-      console.log('BB code copied to clipboard');
-    } catch (error) {
-      console.error('Error copying BB code to clipboard:', error);
-    }
-  };
+  const filename = userDisplayName.replace(/\s+/g, '_').toLowerCase() + '_pbdash_grid.png';
 
   // DYNAMIC: Get available events for preview
   const availableEvents = getAvailableEvents();
@@ -300,70 +251,45 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
             <div>
               <h2 className="text-lg sm:text-xl font-semibold text-[var(--pb-text)]">Share a PB image</h2>
               <p className="text-sm text-[var(--pb-muted)]">
-                Create a shareable image of your personal bests ({availableEvents.length} events with data)
+                Generate and download an image of your personal bests ({availableEvents.length} events with data)
               </p>
             </div>
           </div>
           
           {/* Mobile-optimized button layout */}
           <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
-            {!generatedImageUrl && !uploadedImageUrl ? (
+            {!generatedImageUrl ? (
               // Show only Generate button when no image exists
               <button
                 onClick={generateImage}
-                disabled={isGenerating || isUploading || availableEvents.length === 0}
+                disabled={isGenerating || availableEvents.length === 0}
                 className="pb-button pb-primary"
               >
-                {isGenerating || isUploading ? (
+                {isGenerating ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <ImageIcon className="w-4 h-4" />
                 )}
                 <span className="text-sm">
-                  {isGenerating ? 'Generating...' : isUploading ? 'Uploading...' : availableEvents.length === 0 ? 'No Data Available' : 'Generate Image'}
+                  {isGenerating ? 'Generating...' : availableEvents.length === 0 ? 'No Data Available' : 'Generate Image'}
                 </span>
               </button>
             ) : (
               // Show action buttons when image exists
               <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
                 {/* Download Button */}
-                <button
-                  onClick={downloadImage}
-                  className="pb-button"
-                >
+                <a className="pb-button" href={generatedImageUrl} download={filename}>
                   <Download className="w-4 h-4" />
                   <span className="text-sm">Download</span>
-                </button>
-                
-                {/* Open URL Button - only show if uploaded to Firebase */}
-                {uploadedImageUrl && (
-                  <button
-                    onClick={openImageUrl}
-                    className="pb-button"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span className="text-sm">Open URL</span>
-                  </button>
-                )}
-                
-                {/* Copy BB Code Button - only show if uploaded to Firebase */}
-                {uploadedImageUrl && (
-                  <button
-                    onClick={copyBBCode}
-                    className="pb-button"
-                  >
-                    <Copy className="w-4 h-4" />
-                    <span className="text-sm">Copy BB Code</span>
-                  </button>
-                )}
+                </a>
                 
                 {/* Regenerate button - smaller and less prominent */}
                 <button
                   onClick={generateImage}
-                  disabled={isGenerating || isUploading}
+                  disabled={isGenerating}
                   className="pb-button"
                 >
-                  {isGenerating || isUploading ? (
+                  {isGenerating ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <RefreshCw className="w-4 h-4" />
@@ -375,10 +301,10 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
           </div>
         </div>
         
-        {/* Upload Error Display */}
-        {uploadError && (
+        {/* Image error */}
+        {imageError && (
           <div className="pb-feedback pb-error mt-4">
-            <p className="text-sm">{uploadError}</p>
+            <p className="text-sm">{imageError}</p>
           </div>
         )}
       </div>
@@ -400,12 +326,7 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
           <div className="mb-6">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-lg font-semibold text-[var(--pb-text)]">Generated Image</h3>
-              {uploadedImageUrl && (
-                <div className="flex items-center space-x-2 text-sm text-[var(--pb-mint)]">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                  <span>Uploaded & Shareable</span>
-                </div>
-              )}
+
             </div>
             <div className="border border-[var(--pb-line)] rounded-lg p-4 bg-[#15121e]">
               <img 
@@ -420,7 +341,7 @@ export const PRImageGenerator: React.FC<PRImageGeneratorProps> = ({
 
         {/* Preview Table - Only show when we have events and (no image generated or on larger screens) */}
         {availableEvents.length > 0 && (
-          <div className={`bg-[#15121e] p-4 rounded-lg border border-[var(--pb-line)] ${generatedImageUrl || uploadedImageUrl ? 'hidden sm:block' : ''}`}>
+          <div className={`bg-[#15121e] p-4 rounded-lg border border-[var(--pb-line)] ${generatedImageUrl ? 'hidden sm:block' : ''}`}>
             <h3 className="text-sm font-medium text-[var(--pb-muted)] mb-3">
               Preview ({availableEvents.length} events)
             </h3>

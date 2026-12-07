@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ConnectConcept2, WorkoutPrivacyNotice } from '../components/ConnectConcept2';
 import { useAuth } from '../hooks/useAuth';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -6,13 +8,10 @@ import { FirebaseError } from 'firebase/app';
 import { AppFooter, Brand } from '../components/Brand';
 import { WakeArt } from '../components/WorkoutArt';
 
-type AuthMode = 'signin' | 'signup';
-
-export const LoginPage: React.FC = () => {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
+export const LoginPage = ({ welcome = false }: { welcome?: boolean }) => {
+  const { signInWithGoogle, signInWithEmail, resetPassword } = useAuth();
   
   // Form state
-  const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,13 +33,8 @@ export const LoginPage: React.FC = () => {
     setError('');
 
     try {
-      if (authMode === 'signin') {
-        await signInWithEmail(email, password);
-      } else {
-        await signUpWithEmail(email, password);
-      }
+      await signInWithEmail(email, password);
     } catch (error) {
-      console.error('Authentication error:', error);
       
       // Handle Firebase auth errors with user-friendly messages
       switch (error instanceof FirebaseError ? error.code : '') {
@@ -77,8 +71,7 @@ export const LoginPage: React.FC = () => {
     
     try {
       await signInWithGoogle();
-    } catch (error) {
-      console.error('Google sign-in error:', error);
+    } catch {
       setError('Google sign-in failed. Please try again');
     } finally {
       setGoogleLoading(false);
@@ -118,20 +111,11 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const signingIn = authMode === 'signin';
-
-  function changeMode(mode: AuthMode) {
-    setAuthMode(mode);
-    setError('');
-    setResetEmailSent(false);
-    setShowPassword(false);
-  }
-
   return (
     <div className="pb-app">
       <header className="pb-header">
         <div className="pb-wrap pb-mast">
-          <Brand to="/login" />
+          <Brand to="/" />
         </div>
       </header>
       <main className="pb-wrap pb-login">
@@ -149,12 +133,15 @@ export const LoginPage: React.FC = () => {
 
           <section className="pb-auth" aria-labelledby="auth-title">
             <div className="pb-auth-inner">
-              <div className="pb-switch" role="group" aria-label="Account access">
-                <button type="button" aria-pressed={signingIn} onClick={() => changeMode('signin')} disabled={busy}>Sign in</button>
-                <button type="button" aria-pressed={!signingIn} onClick={() => changeMode('signup')} disabled={busy}>Create account</button>
-              </div>
-              <h2 id="auth-title">{signingIn ? 'Welcome back.' : 'Check your PBs.'}</h2>
-              <p className="pb-auth-intro">{signingIn ? 'Sign in to see your training.' : 'Create an account to connect your data.'}</p>
+              {welcome ? <>
+                <h2>Check your PBs.</h2>
+                <p className="pb-auth-intro">Connect your Concept2 Logbook to see your training.</p>
+                <ConnectConcept2 />
+                <WorkoutPrivacyNotice />
+                <Link className="pb-text-button" to="/login">Sign in to PB Dash</Link>
+              </> : <>
+              <h2>Welcome back.</h2>
+              <p className="pb-auth-intro">Sign in to your existing PB Dash account.</p>
 
               <button className="pb-button pb-google" type="button" onClick={handleGoogleSignIn} disabled={busy}>
                 {googleLoading ? <LoadingSpinner size="sm" /> : <GoogleMark />}
@@ -174,16 +161,16 @@ export const LoginPage: React.FC = () => {
                 <div>
                   <div className="pb-password-label">
                     <label htmlFor="pb-password">Password</label>
-                    {signingIn && <button className="pb-text-button" type="button" onClick={handleForgotPassword} disabled={busy}>
+                    <button className="pb-text-button" type="button" onClick={handleForgotPassword} disabled={busy}>
                       {resetting ? 'Sending…' : 'Forgot password?'}
-                    </button>}
+                    </button>
                   </div>
                   <div className="pb-password">
                     <input id="pb-password" type={showPassword ? 'text' : 'password'}
-                      autoComplete={signingIn ? 'current-password' : 'new-password'}
+                      autoComplete="current-password"
                       value={password} onChange={event => setPassword(event.target.value)}
-                      placeholder={signingIn ? 'Enter your password' : 'At least 6 characters'}
-                      minLength={signingIn ? undefined : 6} disabled={busy} required />
+                      placeholder="Enter your password"
+                      disabled={busy} required />
                     <button type="button" onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'} disabled={busy}>
                       {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
@@ -191,10 +178,12 @@ export const LoginPage: React.FC = () => {
                   </div>
                 </div>
                 <button className="pb-button pb-primary pb-auth-submit" type="submit" disabled={busy}>
-                  {loading ? 'Please wait…' : signingIn ? 'Sign in' : 'Create account'}
+                  {loading ? 'Please wait…' : 'Sign in'}
                   {loading ? <LoadingSpinner size="sm" /> : <ArrowRight size={18} aria-hidden="true" />}
                 </button>
               </form>
+              <Link className="pb-text-button" to="/">Back to PB Dash</Link>
+              </>}
             </div>
           </section>
         </div>

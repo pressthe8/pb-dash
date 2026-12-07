@@ -23,7 +23,7 @@ export interface PRAttempt {
   pace_per_500m: number | null;
 }
 
-export function buildPRAttempts(uid: string, workouts: Concept2Result[], types: PRType[]): Map<string, PRAttempt> {
+export function buildPRAttempts(uid: string, workouts: readonly Pick<Concept2Result, 'id' | 'date' | 'type' | 'time' | 'distance' | 'workout_type' | 'rest_time' | 'rest_distance' | 'workout'>[], types: PRType[]): Map<string, PRAttempt> {
   const active = types.filter(type => type.is_active && type.activity_key &&
     (type.metric_type === 'time' || type.metric_type === 'distance'));
   const attempts = new Map<string, PRAttempt>();

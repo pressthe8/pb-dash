@@ -1,3 +1,5 @@
+import type { PRType } from './personalBests';
+
 // Shared types for Cloud Functions
 export interface OAuthTokens {
   access_token: string;
@@ -40,46 +42,24 @@ export interface Concept2ApiResponse {
       per_page: number;
       current_page: number;
       total_pages: number;
-      links: any[];
+      links?: unknown;
     };
   };
 }
 
-export interface SyncRequest {
-  userId: string;
-  syncType: 'initial' | 'incremental';
-  forceFullSync?: boolean;
+export type DeviceWorkout = Pick<Concept2Result,
+  'id' | 'date' | 'type' | 'distance' | 'time' | 'workout_type' | 'rest_time' | 'rest_distance' | 'workout'>;
+
+export interface Catalogue {
+  version: string;
+  events: (PRType & { activity_name: string; display_order: number })[];
 }
 
-export interface SyncResponse {
-  success: boolean;
-  newResultsCount: number;
-  totalResultsCount: number;
-  lastSyncAt: string;
-  error?: string;
+export interface ConnectionStatus {
+  connected: boolean;
+  reconnectRequired: boolean;
+  connectionId: string | null;
+  concept2UserId: number | null;
 }
 
-export interface StoredResult extends Concept2Result {
-  firebase_user_id: string;
-  raw_data: any;
-  pace_per_500m: number | null;
-  created_at: any; // Firestore timestamp
-  updated_at: any; // Firestore timestamp
-}
-
-export interface PREvent {
-  id: string;
-  user_id: string;
-  results_id: string;           // Reference to original result
-  activity_key: string;         // Links to pr_types.activity_key
-  sport: string;
-  pr_scope: string[];          // ["all-time", "season-2025", "year-2024"]
-  metric_type: string;
-  metric_value: number;        // Time in seconds OR distance in meters
-  achieved_at: string;         // As recorded in the Concept2 workout date field
-  season_identifier: string;   // "2025" (end year of season)
-  previous_record: any;
-  pace_per_500m: number | null;
-  created_at: any; // Firestore timestamp
-  updated_at: any; // Firestore timestamp
-}
+export const WORKOUT_LOOKUP_LIMIT = 8;

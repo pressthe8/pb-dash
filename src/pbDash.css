@@ -313,3 +313,21 @@
   .pb-profile-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pb-profile-facts div:last-child { grid-column: 1 / -1; }
 }
+
+.pb-workout-privacy { max-width: 48ch; margin-block: 18px 12px; color: var(--pb-muted); font-size: .9rem; }
+.pb-workout-privacy h3 { color: var(--pb-text); font-weight: 700; }
+.pb-workout-privacy p { margin-top: 5px; }
+.pb-auth-inner > .pb-text-button { display: inline-block; margin-top: 12px; }
+.pb-account-link-form { padding: var(--profile-pad); }
+.pb-account-link-row { flex-wrap: wrap; }
+.pb-account-link-row > div:first-child { flex: 1 1 18rem; }
+.pb-account-link-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.pb-account-link-actions .pb-button { flex: 1 1 auto; text-align: center; white-space: normal; }
+.pb-account-link-form { max-width: 30rem; }
+
+@media (max-width: 640px) {
+  .pb-account-link-row { flex-direction: column; align-items: stretch; }
+  .pb-account-link-row > div:first-child { flex-basis: auto; }
+  .pb-account-link-actions { width: 100%; }
+  .pb-account-link-actions .pb-button { flex-basis: 8rem; }
+}

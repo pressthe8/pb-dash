@@ -109,6 +109,7 @@ export class Concept2ApiService {
       if (response.status === 401) {
         currentTokens = await refresh(currentTokens);
         response = await fetchResult();
+        if (response.status === 401) throw reauthRequired();
       }
       return response;
     };
@@ -118,6 +119,22 @@ export class Concept2ApiService {
         console.warn('Concept2 API request failed', { status: response.status });
         throw new HttpsError('unavailable', 'Concept2 workouts are temporarily unavailable.');
       }
+    };
+
+    const fetchResultsPage = async (page: number, updatedAfter?: string, limit?: number) => {
+      const startedAt = new Date().toISOString();
+      const params = new URLSearchParams({ page: String(page) });
+      if (updatedAfter) params.set('updated_after', updatedAfter);
+      if (limit) params.set('number', String(limit));
+      const response = await request('/results', params);
+      requireSuccess(response);
+      const result: Concept2ApiResponse = await response.json();
+      const pagination = result?.meta?.pagination;
+      if (!Array.isArray(result?.data) || !Number.isSafeInteger(pagination?.total_pages) ||
+          pagination.total_pages < 0 || !Number.isSafeInteger(pagination.total) || pagination.total < 0 || (result.data.length && pagination.current_page !== page)) {
+        throw new HttpsError('unavailable', 'Concept2 returned an invalid workout response.');
+      }
+      return { workouts: result.data, totalPages: pagination.total_pages, total: pagination.total, startedAt };
     };
 
     return {
@@ -140,25 +157,7 @@ export class Concept2ApiService {
         }
         return result;
       },
-      fetchAllResults: async (updatedAfter?: string): Promise<Concept2Result[]> => {
-        const allResults: Concept2Result[] = [];
-        let totalPages = 1;
-
-        for (let page = 1; page <= totalPages; page++) {
-          const params = new URLSearchParams({ page: String(page) });
-          if (updatedAfter) params.set('updated_after', updatedAfter);
-          const response = await request('/results', params);
-          requireSuccess(response);
-          const result: Concept2ApiResponse = await response.json();
-          if (!Array.isArray(result?.data) || !Number.isSafeInteger(result?.meta?.pagination?.total_pages) ||
-              result.meta.pagination.total_pages < 0) {
-            throw new HttpsError('unavailable', 'Concept2 returned an invalid workout response.');
-          }
-          allResults.push(...result.data);
-          totalPages = result.meta.pagination.total_pages;
-        }
-        return allResults;
-      },
+      fetchResultsPage,
     };
   }
 }

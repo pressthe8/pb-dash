@@ -1,46 +1,45 @@
 # PB Dash architecture
 
-PB Dash is a React and Vite single-page app backed by Firebase Auth, Firestore, Cloud Functions and Storage. Concept2 Logbook supplies workout history. Netlify builds the frontend from the repository, and Firebase Hosting has a separate SPA configuration. Both rewrite client routes to the HTML entry point.
+PB Dash is a React and Vite app. Concept2 Logbook holds the original workouts. Firebase Auth provides the browser session, and Cloud Functions handle OAuth and fetch results from Concept2. IndexedDB stores the verified athlete's workout snapshot on the device.
 
 ## Frontend
 
 | Route | Responsibility |
 | --- | --- |
-| `/login` | Email and Google sign-in, account creation and password reset |
-| `/auth/callback` | Completes Concept2 authorization and coordinates the initial import and record processing |
-| `/dashboard` | Prompts for Logbook connection or shows RowErg, BikeErg and SkiErg totals, workout radar and personal bests |
-| `/profile` | Preferences, workout maintenance, PB image sharing, disconnection and account deletion |
-| `/review/2026` | Authenticated RowErg review built from saved workouts, with an overview poster and development-only sample profiles |
+| `/` | Welcome and Concept2 connection, with existing account sign-in as a secondary action |
+| `/login` | Google and email sign-in and password reset |
+| `/auth/callback` | Completes Concept2 authorisation and starts the initial import |
+| `/dashboard` | Workout totals, training radar, personal bests, and progression |
+| `/profile` | Sync, preferences, account linking, PNG downloads, and data controls |
+| `/review/2026` | RowErg review built from the same committed workout snapshot |
 
-[App routing](../src/App.tsx) gates protected pages on Firebase Auth. [The auth hook](../src/hooks/useAuth.ts) also tracks the Concept2 connection and starts a background incremental sync for connected sessions. [FirebaseService](../src/services/firebaseService.ts) reads workout and profile documents. [DataCacheService](../src/services/dataCacheService.ts) caches reads per user, and sync and record-processing flows invalidate the affected entries. The review queries its workout date range directly and aggregates it in the browser.
+Clicking **Connect Concept2** creates a Firebase anonymous user if the browser has no restored session. **Save my account** links Google or email to the same UID. This preserves the connection and saves training preferences to Firestore. A new device downloads its own workout history. If the credential belongs to a different UID, signing in opens that account without merging.
 
-## Connect, import and calculate
+## Workout data
 
-1. A signed-in browser calls `beginConcept2Connection` with its callback URL. The backend creates a short-lived OAuth attempt tied to the Firebase user and returns the Concept2 authorization URL.
-2. Concept2 redirects to `/auth/callback`. The browser passes the code and state to `completeConcept2Connection`. The callable checks and consumes state, exchanges the code and saves credentials server-side.
-3. `initialDataLoadFunction` imports workout history. The callback then runs a full record build for a new history or processes new results when an existing history needs updating.
-4. `incrementalSyncFunction` imports new workouts. `reconcileConcept2History` compares saved history with Concept2 so edits and deletions can update records. These operations coordinate through a per-user workout sync lock.
-5. `processAllResultsForPRs` can rebuild records from saved workouts. Record eligibility and ranking live in [prEligibility.ts](../functions/src/prEligibility.ts) and [personalBests.ts](../functions/src/personalBests.ts). Periods use the workout’s recorded calendar date, with seasons running May through April.
+1. Cloud Functions verify the UID-bound OAuth attempt, exchange the code, and verify the Concept2 user ID before saving credentials.
+2. The app reads bounded pages through the Functions. They verify the connection, strip unused fields, and return the workouts without persisting them. The first page contains a versioned PB catalogue from the shared `pr_types` templates.
+3. The browser commits a complete snapshot and sync cursor in one IndexedDB transaction. The UID and verified Concept2 ID scope the data, and a revision check detects competing commits. Tabs are notified of successful updates, clears and connection changes. If IndexedDB is unavailable, the active session uses memory.
+4. Updates use an overlapping cursor and replace results by ID. Full reconciliation only removes missing workouts after Concept2 confirms the individual result is gone. A failed import leaves the last complete snapshot visible.
+5. Dashboard, Profile and Review read the same snapshot. PBs are calculated with the existing workout eligibility and ranking rules. PB image generation and PNG downloads run in the browser.
 
-The [Functions entry point](../functions/src/index.ts) lists deployed callable names. The [browser client](../src/services/cloudFunctions.ts) is the corresponding call site.
-
-## Data and access
+## Data retained server-side
 
 | Path | Purpose |
 | --- | --- |
-| `users/{uid}` | Profile and preferences |
-| `users/{uid}/results/{id}` | Imported Concept2 workouts |
-| `users/{uid}/pr_types/{id}` and `users/{uid}/pr_events/{id}` | Activities and personal record events |
-| `user_tokens/user_{uid}` and `concept2_oauth_states/{uid}` | Server-side credentials and pending authorization |
-| `users/{uid}/sync_state/workouts` | Server-side sync coordination |
-| `users/{uid}/notification_state/slack` | Server-side notification state |
-| `account_deletions/{uid}` | Guard for deletion and overlapping writes |
+| `user_tokens/user_{uid}` | Concept2 credentials, verified owner, refresh coordination, and guest expiry |
+| `concept2_oauth_states/{uid}` | Short-lived pending OAuth attempt |
+| `guest_access/{uid}` | Allows a previously started guest to reconnect while new entry is paused |
+| `users/{uid}` | Saved-account training preferences |
+| `pr_types/{id}` | Shared PB event catalogue |
+| `account_deletions/{uid}` | Blocks stale sessions from writing after deletion |
 
-[Firestore rules](../firestore.rules) permit athletes to read their own workout and record data. Callable Functions use Firebase Admin for imports, sync and record writes. Concept2 and Slack secrets live in Secret Manager. PB image upload and account deletion run through callables, with [Storage rules](../storage.rules) defining browser access to shared images.
+Existing public image URLs are served by Storage until removed during the reset or account deletion. The app has no image upload endpoint. Refreshing credentials and intermediating Concept2 reads still involve the server. User workout and PB documents from the previous implementation are outside the new app's data path.
 
-## Making changes
+## Operations
 
-- Start with the [README](../README.md) for setup, checks and deployment. Use a development project for tests that write data.
-- Update the callable export and its browser client together when changing a callable contract.
-- Review [Firestore rules and indexes](../firebase.json) with any data-model change. Run the Functions tests for changes to workout eligibility, periods, record ordering or notifications.
-- Record completed changes in [task history](../TASK.md) and open items in [pending work](../PENDING.md).
+Guest connection credentials expire after 90 inactive days. Keep Firebase's automatic anonymous-account deletion disabled so the app can handle reconnection and clean up its own credentials. The scheduled Function also removes expired OAuth attempts. Configure Firestore TTL on `account_deletions.expireAt` if it is not already enabled.
+
+Cloud Logging records guest-flow event names for aggregate counts of OAuth failures, connections, reconnects, initial imports, and credential collisions. These events carry no workout payloads, account IDs, credentials, or callback parameters.
+
+See [development and rollout instructions](../README.md). Use the development Firebase project and the development Concept2 Logbook for end-to-end testing.

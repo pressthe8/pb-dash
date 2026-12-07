@@ -50,17 +50,6 @@ export interface PRProgression {
   }[];
 }
 
-// NEW: User profile interface
-export interface UserProfile {
-  user_id: string;              // Concept2 user ID
-  created_at: string;
-  last_updated: string;
-  season_view: boolean;         // Show season view by default
-  private: boolean;             // Profile privacy setting
-  default_sport?: SportType;    // Default sport for dashboard
-}
-
-// NEW: Sport filtering types - Updated to use 'bike' instead of 'bikeerg'
 export type SportType = ErgSport;
 export type SportDisplayType = 'Row' | 'Bike' | 'Ski';
 

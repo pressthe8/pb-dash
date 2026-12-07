@@ -13,6 +13,7 @@ export function concept2TokenRef(uid: string) {
 }
 
 type StoredTokens = OAuthTokens & {
+  connection_id?: string;
   deleted_at?: FirebaseFirestore.Timestamp;
   refresh_lease?: { id: string; expiresAt: number };
 };
@@ -23,8 +24,10 @@ function readTokens(data: StoredTokens | undefined): OAuthTokens | null {
   return { access_token, refresh_token, expires_in, token_type, scope, created_at, last_sync_at };
 }
 
-export async function getConcept2Tokens(uid: string): Promise<OAuthTokens> {
-  const tokens = readTokens((await concept2TokenRef(uid).get()).data() as StoredTokens | undefined);
+export async function getConcept2Tokens(uid: string, connectionId: string): Promise<OAuthTokens> {
+  const data = (await concept2TokenRef(uid).get()).data() as StoredTokens | undefined;
+  if (data?.connection_id !== connectionId) throw reauthRequired();
+  const tokens = readTokens(data);
   if (!tokens) throw reauthRequired();
   return tokens;
 }
@@ -33,13 +36,15 @@ export async function getConcept2Tokens(uid: string): Promise<OAuthTokens> {
 export async function refreshConcept2Tokens(
   uid: string,
   previous: OAuthTokens,
-  api: Concept2ApiService
+  api: Concept2ApiService,
+  connectionId: string
 ): Promise<OAuthTokens> {
   const ref = concept2TokenRef(uid);
   const id = randomUUID();
 
   const acquired = await db.runTransaction(async (tx) => {
     const data = (await tx.get(ref)).data() as StoredTokens | undefined;
+    if (data?.connection_id !== connectionId) throw reauthRequired();
     const tokens = readTokens(data);
     if (!tokens) throw reauthRequired();
     if (tokens.access_token !== previous.access_token || tokens.refresh_token !== previous.refresh_token) {

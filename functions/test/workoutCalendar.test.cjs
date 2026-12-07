@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { formatWorkoutDate, workoutCalendar } = require('../lib/workoutCalendar');
-const { needsPRRebuild, PR_CALCULATION_VERSION } = require('../lib/workoutSyncLock');
 
 test('recorded workout days determine seasons and years across time zones', t => {
   const priorTimeZone = process.env.TZ;
@@ -44,10 +43,4 @@ test('legacy dates sort by recorded clock time and invalid calendar days have no
   assert.equal(workoutCalendar('2026-02-29'), null);
   assert.equal(workoutCalendar(null), null);
   assert.equal(formatWorkoutDate('bad date'), '–');
-});
-
-test('the next sync repairs previously calculated PR scopes', () => {
-  assert.equal(needsPRRebuild({ prEligibilityVersion: 1 }), true);
-  assert.equal(needsPRRebuild({ prEligibilityVersion: PR_CALCULATION_VERSION }), false);
-  assert.equal(needsPRRebuild({ prEligibilityVersion: PR_CALCULATION_VERSION, prAppendStarted: true }), true);
 });
