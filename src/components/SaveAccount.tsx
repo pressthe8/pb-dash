@@ -43,17 +43,17 @@ export function SaveAccount() {
   return (
     <section className="pb-panel pb-settings" aria-labelledby="account-heading">
       <header className="pb-settings-title"><UserRound size={20} aria-hidden="true" /><h2 id="account-heading">{guest ? 'Save my account' : 'Saved account'}</h2></header>
-      <div className="pb-setting-row">
+      <div className="pb-setting-row pb-account-link-row">
         <div>
           <p>{guest ? 'Add a sign-in to keep your Concept2 connection and training settings across devices. Saving an account is free.'
             : 'Your Concept2 connection and training settings are available on other devices after you sign in.'}</p>
           {feedback && <p className="pb-feedback" role="status">{feedback}</p>}
           {conflict && <p className="pb-feedback pb-error" role="alert">That sign-in already belongs to a PB Dash account. Signing in opens that account with its own settings and Concept2 connection.</p>}
         </div>
-        {conflict ? <div>
+        {conflict ? <div className="pb-account-link-actions">
           <Link to="/login" className="pb-button pb-primary">Sign in to the existing account</Link>
           <button className="pb-button" type="button" onClick={() => setConflict(false)}>Continue as guest</button>
-        </div> : guest ? <div>
+        </div> : guest ? <div className="pb-account-link-actions">
           <button className="pb-button pb-primary" type="button" disabled={busy} onClick={() => void link()}>Link Google</button>
           <button className="pb-button" type="button" disabled={busy} aria-expanded={showEmail} onClick={() => setShowEmail(!showEmail)}>Link email</button>
         </div> : feedback.startsWith('Couldn’t') && <button className="pb-button" type="button" disabled={busy} onClick={() => void link()}>Retry saving settings</button>}

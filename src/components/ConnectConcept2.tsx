@@ -7,7 +7,7 @@ export function WorkoutPrivacyNotice() {
   return (
     <div className="pb-workout-privacy">
       <h3>Your workout history stays on this device</h3>
-      <p>PB Dash fetches your workouts from Concept2 through its server, then saves the workout history and calculates your personal bests in this browser. PB Dash keeps your connection credentials securely on its server so it can refresh your workouts.</p>
+      <p>PB Dash fetches your workouts securely from the Concept2 logbook. They then stay in this browser to calculate your personal bests. However impressive they are, we don't want to pay to store them :)</p>
     </div>
   );
 }

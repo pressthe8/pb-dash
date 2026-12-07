@@ -145,10 +145,11 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <SaveAccount />
       {localStats.length > 0 && <Suspense fallback={<p className="pb-panel pb-records-empty" role="status">Loading image tools…</p>}>
         <PRImageGenerator key={selectedSport} prStats={localStats} selectedSport={selectedSport} userDisplayName={user?.displayName || 'Athlete'} />
       </Suspense>}
+
+      <SaveAccount />
 
       <section className="pb-panel pb-settings" aria-labelledby="privacy-title">
         <header className="pb-settings-title"><Shield size={20} aria-hidden="true" /><h2 id="privacy-title">Data &amp; privacy</h2></header>
