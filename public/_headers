@@ -1,0 +1,3 @@
+/auth/callback
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
