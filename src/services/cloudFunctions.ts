@@ -1,314 +1,34 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../config/firebase';
-import type { SportType } from '../types/personalRecords';
+import type { Catalogue, ConnectionStatus, DeviceWorkout } from '../../functions/src/types';
 
-// Types for Cloud Function requests/responses
-interface SyncRequest {
-  userId: string;
-  syncType?: 'initial' | 'incremental';
-  forceFullSync?: boolean;
+function call<Input, Output>(name: string, data: Input, timeout?: number): Promise<Output> {
+  return httpsCallable<Input, Output>(functions, name, timeout ? { timeout } : undefined)(data)
+    .then(result => result.data);
 }
 
-interface SyncResponse {
-  success: boolean;
-  newResultsCount: number;
-  totalResultsCount: number;
-  lastSyncAt: string;
-  prRepairPending?: boolean;
-  error?: string;
-}
+export const cloud = {
+  beginConnection: () => call<{ redirectUri: string }, { authorizationUrl: string }>(
+    'beginConcept2Connection', { redirectUri: window.location.origin + '/auth/callback' },
+  ),
+  completeConnection: (code: string, state: string) =>
+    call<{ code: string; state: string }, ConnectionStatus>('completeConcept2Connection', { code, state }),
+  connection: () => call<void, ConnectionStatus>('getConcept2Connection', undefined),
+  disconnect: () => call<void, void>('disconnectConcept2', undefined),
+  readPage: (connectionId: string, page: number, updatedAfter?: string) =>
+    call<{ connectionId: string; page: number; updatedAfter?: string }, {
+      workouts: DeviceWorkout[]; totalPages: number; total: number; catalogue: Catalogue | null; serverTime: string;
+    }>('readWorkoutPage', { connectionId, page, ...(updatedAfter ? { updatedAfter } : {}) }),
+  lookup: (connectionId: string, ids: number[]) =>
+    call<{ connectionId: string; ids: number[] }, { workouts: DeviceWorkout[]; missing: number[] }>(
+      'lookupWorkouts', { connectionId, ids }, 130_000,
+    ),
+  report: (event: 'initial_import_completed' | 'account_link_collision') =>
+    call<{ event: string }, void>('reportFlowEvent', { event }).catch(() => {}),
+  deleteAccount: (userId: string) => call<{ userId: string }, void>('deleteUserAccountFunction', { userId }, 310_000),
+};
 
-interface IncrementalSyncResponse extends SyncResponse {
-  newResultIds: string[];
-}
-
-interface ProcessAllResultsForPRsResponse {
-  success: boolean;
-  totalPRsProcessed: number;
-  activitiesProcessed: number;
-}
-
-interface ProcessNewResultsAndRecalculateResponse {
-  success: boolean;
-  totalPRsProcessed: number;
-  activitiesProcessed: number;
-  newPREventsCreated: number;
-}
-
-interface UploadPbGridRequest {
-  userId: string;
-  imageData: string;
-  sport: SportType;
-}
-
-interface UploadPbGridResponse {
-  success: boolean;
-  imageUrl: string;
-  message?: string;
-}
-
-interface Concept2ConnectionStatus {
-  connected: boolean;
-  reconnectRequired: boolean;
-  lastSyncAt: string | null;
-}
-
-export interface ReconcileHistoryResult {
-  addedCount: number;
-  updatedCount: number;
-  removedCount: number;
-  totalResultsCount: number;
-  lastSyncAt: string;
-  rebuilt: boolean;
-}
-
-export class CloudFunctionsService {
-  private static instance: CloudFunctionsService;
-  
-  private constructor() {}
-  
-  static getInstance(): CloudFunctionsService {
-    if (!CloudFunctionsService.instance) {
-      CloudFunctionsService.instance = new CloudFunctionsService();
-    }
-    return CloudFunctionsService.instance;
-  }
-
-  /**
-   * Enhanced error handling for Cloud Function calls
-   */
-  private handleCloudFunctionError(error: any, functionName: string): never {
-    if (error?.details?.reason === 'REAUTH_REQUIRED') {
-      throw new Error('REAUTH_REQUIRED');
-    }
-    console.error(`Cloud Function ${functionName} failed:`, {
-      error,
-      errorMessage: error?.message,
-      errorCode: error?.code,
-      errorDetails: error?.details,
-      errorStack: error?.stack
-    });
-
-    if (error?.code) {
-      switch (error.code) {
-        case 'functions/internal':
-          throw new Error(`Cloud Function ${functionName} encountered an internal error. This may be due to missing secrets, configuration issues, or runtime errors in the function.`);
-        case 'functions/unauthenticated':
-          throw new Error('REAUTH_REQUIRED');
-        case 'functions/permission-denied':
-          throw new Error('Permission denied. Please check your Firebase security rules.');
-        case 'functions/not-found':
-          throw new Error(`Cloud Function ${functionName} not found. Please ensure it is deployed correctly.`);
-        case 'functions/deadline-exceeded':
-          throw new Error(`Cloud Function ${functionName} timed out. Please try again.`);
-        case 'functions/resource-exhausted':
-          throw new Error(`Cloud Function ${functionName} is temporarily unavailable. Please try again later.`);
-        default:
-          throw new Error(`Cloud Function ${functionName} failed with code ${error.code}: ${error.message}`);
-      }
-    }
-
-    if (error instanceof Error) {
-      if (error.message.includes('unauthenticated')) {
-        throw new Error('REAUTH_REQUIRED');
-      } else if (error.message.includes('not-found')) {
-        throw new Error('No Concept2 tokens found');
-      } else if (error.message.includes('INTERNAL')) {
-        throw new Error(`Cloud Function ${functionName} internal error. This may indicate missing configuration or secrets.`);
-      }
-    }
-
-    // Re-throw the original error if it doesn't match specific conditions
-    throw error;
-  }
-
-  async beginConcept2Connection(redirectUri: string) {
-    const begin = httpsCallable<{ redirectUri: string }, { authorizationUrl: string }>(
-      functions, 'beginConcept2Connection'
-    );
-    return (await begin({ redirectUri })).data;
-  }
-
-  async completeConcept2Connection(code: string, state: string): Promise<void> {
-    await httpsCallable<{ code: string; state: string }>(functions, 'completeConcept2Connection')({ code, state });
-  }
-
-  async getConcept2Connection(): Promise<Concept2ConnectionStatus> {
-    return (await httpsCallable<void, Concept2ConnectionStatus>(functions, 'getConcept2Connection')()).data;
-  }
-
-  async disconnectConcept2(): Promise<void> {
-    await httpsCallable(functions, 'disconnectConcept2')();
-  }
-
-  async reconcileConcept2History(): Promise<ReconcileHistoryResult> {
-    const name = 'reconcileConcept2History';
-    try {
-      return (await httpsCallable<void, ReconcileHistoryResult>(functions, name, { timeout: 130000 })()).data;
-    } catch (error) {
-      this.handleCloudFunctionError(error, name);
-    }
-  }
-
-  /**
-   * Initial data load for first-time authentication (FAST - no PR processing)
-   * Enhanced with better error handling and debugging
-   */
-  async initialDataLoad(userId: string): Promise<SyncResponse> {
-    const functionName = 'initialDataLoadFunction';
-    
-    try {
-      console.log(`Triggering ${functionName} for user:`, userId);
-      console.log('Firebase project ID:', import.meta.env.VITE_FIREBASE_PROJECT_ID);
-      console.log('Functions region:', functions.app.options.projectId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const loadFunction = httpsCallable<{ userId: string }, SyncResponse>(functions, functionName, { timeout: 130000 });
-      
-      console.log(`Calling ${functionName} with userId:`, userId);
-      const result = await loadFunction({ userId });
-      
-      console.log(`${functionName} completed successfully:`, result.data);
-      return result.data;
-    } catch (error) {
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
-
-  /**
-   * Incremental sync for subsequent app loads (FAST - no PR processing)
-   */
-  async incrementalSync(userId: string, forceFullSync: boolean = false): Promise<IncrementalSyncResponse> {
-    const functionName = 'incrementalSyncFunction';
-    
-    try {
-      console.log(`Triggering ${functionName} for user:`, userId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const syncFunction = httpsCallable<{ userId: string; forceFullSync?: boolean }, IncrementalSyncResponse>(functions, functionName, { timeout: 130000 });
-      
-      const result = await syncFunction({
-        userId,
-        forceFullSync
-      });
-      
-      console.log(`${functionName} completed:`, result.data);
-      return result.data;
-    } catch (error) {
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
-
-  /**
-   * Process ALL results for PRs (COMPREHENSIVE - all user results)
-   */
-  async processAllResultsForPRs(userId: string): Promise<ProcessAllResultsForPRsResponse> {
-    const functionName = 'processAllResultsForPRs';
-    
-    try {
-      console.log(`Triggering ${functionName} for user:`, userId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const processFunction = httpsCallable<{ userId: string }, ProcessAllResultsForPRsResponse>(functions, functionName);
-      
-      const result = await processFunction({ userId });
-      
-      console.log(`${functionName} completed:`, result.data);
-      return result.data;
-    } catch (error) {
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
-
-  /**
-   * Process new results and recalculate PRs (SMART - finds new results and recalculates)
-   */
-  async processNewResultsAndRecalculate(userId: string): Promise<ProcessNewResultsAndRecalculateResponse> {
-    const functionName = 'processNewResultsAndRecalculate';
-    
-    try {
-      console.log(`Triggering ${functionName} for user:`, userId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const processFunction = httpsCallable<{ userId: string }, ProcessNewResultsAndRecalculateResponse>(functions, functionName);
-      
-      const result = await processFunction({ userId });
-      
-      console.log(`${functionName} completed:`, result.data);
-      return result.data;
-    } catch (error) {
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
-
-  /**
-   * Delete user account and all associated data
-   */
-  async deleteUserAccount(userId: string): Promise<void> {
-    const removeAccount = httpsCallable<{ userId: string }, { success: boolean }>(
-      functions, 'deleteUserAccountFunction', { timeout: 310_000 }
-    );
-    const { data } = await removeAccount({ userId });
-    if (!data?.success) {
-      throw new Error('Couldn’t confirm that account deletion completed. Try again from Profile.');
-    }
-  }
-
-  /**
-   * Upload PB grid image to Firebase Storage with rate limiting
-   */
-  async uploadPbGrid(userId: string, imageData: string, sport: SportType): Promise<UploadPbGridResponse> {
-    const functionName = 'uploadPbGridFunction';
-    
-    try {
-      console.log(`Triggering ${functionName} for user:`, userId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const uploadFunction = httpsCallable<UploadPbGridRequest, UploadPbGridResponse>(functions, functionName);
-      
-      const result = await uploadFunction({ userId, imageData, sport });
-      
-      console.log(`${functionName} completed:`, result.data);
-      return result.data;
-    } catch (error) {
-      if ((error as { code?: string })?.code === 'functions/resource-exhausted') throw error;
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
-
-  /**
-   * Legacy sync function (keeping for backward compatibility)
-   * @deprecated Use initialDataLoad or incrementalSync instead
-   */
-  async syncConcept2Data(
-    userId: string, 
-    syncType: 'initial' | 'incremental' = 'incremental',
-    forceFullSync: boolean = false
-  ): Promise<SyncResponse> {
-    const functionName = 'syncConcept2Data';
-    
-    try {
-      console.log(`Triggering ${functionName} (${syncType}) for user:`, userId);
-      
-      // Use Firebase SDK's httpsCallable which automatically handles authentication
-      const syncFunction = httpsCallable<SyncRequest, SyncResponse>(functions, functionName);
-      
-      const result = await syncFunction({
-        userId,
-        syncType,
-        forceFullSync
-      });
-      
-      console.log(`${functionName} completed:`, result.data);
-      return result.data;
-    } catch (error) {
-      console.error(`${functionName} failed:`, error);
-      this.handleCloudFunctionError(error, functionName);
-    }
-  }
+export function needsReconnect(error: unknown) {
+  return typeof error === 'object' && error !== null && 'details' in error &&
+    (error.details as { reason?: string } | null)?.reason === 'REAUTH_REQUIRED';
 }

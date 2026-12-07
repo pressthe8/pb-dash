@@ -9,3 +9,11 @@
 
 [build.environment]
   NODE_VERSION = "18"
+[[headers]]
+  for = "/auth/callback"
+  [headers.values]
+    Referrer-Policy = "no-referrer"
+    Cache-Control = "no-store"
+
+[context.dev.environment]
+  VITE_GUEST_ENTRY_ENABLED = "true"

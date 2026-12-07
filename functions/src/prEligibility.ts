@@ -8,7 +8,7 @@ export interface PRMatchTarget {
   target_time?: number | null;
 }
 
-export function matchesPRType(result: Concept2Result, target: PRMatchTarget): boolean {
+export function matchesPRType(result: Pick<Concept2Result, 'type' | 'time' | 'distance' | 'workout_type' | 'rest_time' | 'rest_distance' | 'workout'>, target: PRMatchTarget): boolean {
   if (normalizeWorkoutSport(result.type) !== normalizeWorkoutSport(target.sport)) return false;
 
   // Concept2 separates continuous splits from workouts with explicit work and rest intervals.

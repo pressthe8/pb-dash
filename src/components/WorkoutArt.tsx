@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Artwork } from './Artwork';
 import { drawWake } from '../features/rowingReview/reviewArt';
-import type { StoredResult } from '../types/concept2';
+import type { DeviceWorkout } from '../../functions/src/types';
 import { workoutCalendar } from '../../functions/src/workoutCalendar';
 
 function paintWake(ctx: CanvasRenderingContext2D, width: number, height: number) {
@@ -15,7 +15,7 @@ export function WakeArt() {
 const monthFormat = new Intl.DateTimeFormat('en', { month: 'short' });
 const monthKey = (date: Date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
 
-export function TrainingRadar({ results }: { results: StoredResult[] }) {
+export function TrainingRadar({ results }: { results: DeviceWorkout[] }) {
   const months = useMemo(() => {
     const now = new Date();
     const counts = new Map<string, number>();

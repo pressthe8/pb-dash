@@ -313,3 +313,10 @@
   .pb-profile-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pb-profile-facts div:last-child { grid-column: 1 / -1; }
 }
+
+.pb-workout-privacy { max-width: 48ch; margin-block: 18px 12px; color: var(--pb-muted); font-size: .9rem; }
+.pb-workout-privacy h3 { color: var(--pb-text); font-weight: 700; }
+.pb-workout-privacy p { margin-top: 5px; }
+.pb-auth-inner > .pb-text-button { display: inline-block; margin-top: 12px; }
+.pb-account-link-form { padding: var(--profile-pad); }
+.pb-setting-row > div > .pb-button + .pb-button { margin-inline-start: 6px; }

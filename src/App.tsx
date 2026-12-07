@@ -1,7 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './components/AuthProvider';
-import { useAuth } from './hooks/useAuth';
+import { guestEntryEnabled, useAuth } from './hooks/useAuth';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -23,11 +23,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
   }
 
-  return user ? <>{children}</> : <Navigate to="/login" replace />;
+  return user ? <>{children}</> : <Navigate to="/" replace />;
 };
 
 const AppRoutes: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, guest } = useAuth();
 
   if (loading) {
     return (
@@ -39,7 +39,9 @@ const AppRoutes: React.FC = () => {
 
   return (
     <Routes>
-      <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" replace />} />
+      <Route index element={user ? <Navigate to="/dashboard" replace /> :
+        guestEntryEnabled ? <LoginPage welcome /> : <Navigate to="/login" replace />} />
+      <Route path="/login" element={!user || guest ? <LoginPage /> : <Navigate to="/dashboard" replace />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route path={REVIEW_PATH} element={
         <ProtectedRoute>
@@ -48,8 +50,7 @@ const AppRoutes: React.FC = () => {
           </Suspense>
         </ProtectedRoute>
       } />
-      <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
+      <Route element={<ProtectedRoute><Layout key={user?.uid} /></ProtectedRoute>}>
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>

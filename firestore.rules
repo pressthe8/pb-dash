@@ -1,32 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
-    // Only Firebase Admin in Cloud Functions can access credentials and OAuth attempts.
-    match /user_tokens/{tokenId} {
-      allow read, write: if false;
-    }
-    match /concept2_oauth_states/{userId} {
-      allow read, write: if false;
-    }
-
     match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow write: if isOwner(userId) &&
-        !exists(/databases/$(database)/documents/account_deletions/$(userId));
-
-      match /results/{resultId} {
-        allow read: if isOwner(userId);
+      function isSavedOwner() {
+        return request.auth != null && request.auth.uid == userId &&
+          request.auth.token.firebase.sign_in_provider != 'anonymous';
       }
-      match /pr_types/{prTypeId} {
-        allow read: if isOwner(userId);
+      function canSavePreferences() {
+        return isSavedOwner() &&
+          !exists(/databases/$(database)/documents/account_deletions/$(userId)) &&
+          request.resource.data.season_view is bool &&
+          (!('default_sport' in request.resource.data) ||
+            request.resource.data.default_sport in ['rower', 'bike', 'skierg']);
       }
-      match /pr_events/{prEventId} {
-        allow read: if isOwner(userId);
-      }
+      allow read: if isSavedOwner();
+      allow create: if canSavePreferences() &&
+        request.resource.data.keys().hasOnly(['season_view', 'default_sport']);
+      allow update: if canSavePreferences() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['season_view', 'default_sport']);
     }
   }
 }
