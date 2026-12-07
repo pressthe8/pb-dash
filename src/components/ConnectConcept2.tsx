@@ -7,7 +7,8 @@ export function WorkoutPrivacyNotice() {
   return (
     <div className="pb-workout-privacy">
       <h3>Your workout history stays on this device</h3>
-      <p>PB Dash fetches your workouts securely from the Concept2 logbook. They then stay in this browser to calculate your personal bests. However impressive they are, we don't want to pay to store them :)</p>
+      <p>PB Dash fetches your workouts securely from the Concept2 logbook. They then stay in this browser to calculate your personal bests.</p>
+      <p>However impressive they are, we don't need to store them too 😊</p>
     </div>
   );
 }

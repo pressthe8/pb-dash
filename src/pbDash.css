@@ -211,6 +211,7 @@
   width: min(100%, 460px); border: 1px solid var(--pb-line-strong); border-radius: 10px;
   background: var(--pb-raised); display: grid; justify-items: start; gap: 13px; padding: clamp(23px, 4vw, 39px);
 }
+.pb-concept2-status { justify-items: center; text-align: center; }
 .pb-status-card h1, .pb-status-card h2 { font-size: clamp(1.65rem, 3vw, 2.4rem); line-height: 1.07; letter-spacing: -.06em; font-weight: 720; }
 .pb-status-card p { color: var(--pb-muted); overflow-wrap: anywhere; }
 .pb-status-card .pb-connect-icon[data-status="error"] { border-color: #875163; background: #3b222e; color: #ffc0ca; }
@@ -317,6 +318,11 @@
 .pb-workout-privacy { max-width: 48ch; margin-block: 18px 12px; color: var(--pb-muted); font-size: .9rem; }
 .pb-workout-privacy h3 { color: var(--pb-text); font-weight: 700; }
 .pb-workout-privacy p { margin-top: 5px; }
+.pb-workout-privacy p + p { margin-top: 9px; }
+.pb-auth-inner > .pb-workout-privacy { font-size: .82rem; }
+@media (min-width: 900px) {
+  .pb-auth-inner > .pb-workout-privacy { margin-top: 32px; }
+}
 .pb-auth-inner > .pb-text-button { display: inline-block; margin-top: 12px; }
 .pb-account-link-form { padding: var(--profile-pad); }
 .pb-account-link-row { flex-wrap: wrap; }
@@ -331,3 +337,12 @@
   .pb-account-link-actions { width: 100%; }
   .pb-account-link-actions .pb-button { flex-basis: 8rem; }
 }
+
+.pb-saved-account { display: grid; gap: 10px; padding: 14px clamp(15px, 2.8vw, 26px); }
+.pb-saved-account-row { display: flex; align-items: center; gap: 12px; }
+.pb-saved-account-icon {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px;
+  border-radius: 50%; background: #203833; color: var(--pb-mint);
+}
+.pb-saved-account h2 { font-size: 1rem; font-weight: 700; }
+.pb-saved-account p { color: var(--pb-muted); font-size: .875rem; }
