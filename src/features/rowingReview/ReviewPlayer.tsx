@@ -17,7 +17,9 @@ function cssVars(values: Record<string, string | number>): CSSProperties {
   return values as CSSProperties;
 }
 
-export function ReviewFrame({ children, controls, footerActions, sample }: { children: ReactNode; controls?: ReactNode; footerActions?: ReactNode; sample?: boolean }) {
+export function ReviewFrame({ children, controls, shareActions, footerActions, sample }: {
+  children: ReactNode; controls?: ReactNode; shareActions?: ReactNode; footerActions?: ReactNode; sample?: boolean;
+}) {
   useEffect(() => {
     const title = document.title;
     document.title = REVIEW_TITLE + ' · PB Dash';
@@ -35,9 +37,12 @@ export function ReviewFrame({ children, controls, footerActions, sample }: { chi
           {controls && <div className="mast-tools">{controls}</div>}
         </header>
         {children}
-        <footer className="review-actions">
-          {footerActions}
-          <Link to="/dashboard" className="button">Back to Dashboard</Link>
+        <footer className="review-footer">
+          {shareActions}
+          <div className="review-actions">
+            {footerActions}
+            <Link to="/dashboard" className="button">Back to Dashboard</Link>
+          </div>
         </footer>
       </div>
     </main>
@@ -256,16 +261,25 @@ export function ReviewPlayer({ review, controls, sample, firstName }: {
   }
 
   return (
-    <ReviewFrame sample={sample} controls={controls} footerActions={
-      <>
-      <button className="button" type="button" onClick={() => jump(0, true)}>Replay</button>
-      {firstName && <label className="share-name">
-        <input type="checkbox" checked={includeName} onChange={event => setNameToShare(event.target.checked ? firstName : null)} />
-        Include my first name
-      </label>}
-      <button className="button primary" type="button" disabled={exporting} onClick={exportPng}>{exporting ? 'Preparing image…' : 'Share'}</button>
-      </>
-    }>
+    <ReviewFrame
+      sample={sample}
+      controls={controls}
+      shareActions={
+        <div className="review-share" role="group" aria-label="Share review image">
+          <div className="review-share-controls">
+            {firstName && <label className="share-name">
+              <input type="checkbox" checked={includeName} onChange={event => setNameToShare(event.target.checked ? firstName : null)} />
+              <span>Include my first name</span>
+            </label>}
+            <button className="button primary" type="button" disabled={exporting} onClick={exportPng}>
+              {exporting ? 'Preparing image…' : 'Share image'}
+            </button>
+          </div>
+          <p className="status" role="status">{exportMessage}</p>
+        </div>
+      }
+      footerActions={<button className="button" type="button" onClick={() => jump(0, true)}>Replay</button>}
+    >
       <nav className="timeline" aria-label="Review chapters" style={cssVars({ '--chapter-count': chapters.length })}>
         {chapters.map((item, i) => (
           <button type="button" className="chapter" key={item.id} aria-current={i === index ? 'step' : undefined}
@@ -283,7 +297,6 @@ export function ReviewPlayer({ review, controls, sample, firstName }: {
           {chapter.id === 'overview' && <Overview review={review} elapsed={elapsed} firstName={firstName} />}
         </article>
       </section>
-      <p className="status" role="status">{exportMessage}</p>
     </ReviewFrame>
   );
 }

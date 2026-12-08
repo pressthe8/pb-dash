@@ -1,5 +1,5 @@
-import React, { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy, Suspense, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './components/AuthProvider';
 import { guestEntryEnabled, useAuth } from './hooks/useAuth';
 import { Layout } from './components/Layout';
@@ -28,8 +28,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
 const AppRoutes: React.FC = () => {
   const { user, loading, guest } = useAuth();
+  const { pathname } = useLocation();
+  const [guestConnectionStarted, setGuestConnectionStarted] = useState(false);
+  const keepWelcome = guestConnectionStarted && (!user || guest);
 
-  if (loading) {
+  if (loading && !(pathname === '/' && keepWelcome)) {
     return (
       <div className="pb-app pb-page-status" role="status">
         <LoadingSpinner size="lg" /><span className="sr-only">Loading PB Dash…</span>
@@ -39,8 +42,8 @@ const AppRoutes: React.FC = () => {
 
   return (
     <Routes>
-      <Route index element={user ? <Navigate to="/dashboard" replace /> :
-        guestEntryEnabled ? <LoginPage welcome /> : <Navigate to="/login" replace />} />
+      <Route index element={user && !keepWelcome ? <Navigate to="/dashboard" replace /> :
+        guestEntryEnabled ? <LoginPage welcome onConnectStart={() => setGuestConnectionStarted(true)} /> : <Navigate to="/login" replace />} />
       <Route path="/login" element={!user || guest ? <LoginPage /> : <Navigate to="/dashboard" replace />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route path={REVIEW_PATH} element={

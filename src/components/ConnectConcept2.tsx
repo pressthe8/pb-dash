@@ -13,12 +13,13 @@ export function WorkoutPrivacyNotice() {
   );
 }
 
-export function ConnectConcept2({ reconnect = false }: { reconnect?: boolean }) {
+export function ConnectConcept2({ reconnect = false, onStart }: { reconnect?: boolean; onStart?: () => void }) {
   const { connect } = useAuth();
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState('');
 
   async function start() {
+    onStart?.();
     setConnecting(true);
     setError('');
     try {

@@ -8,7 +8,7 @@ import { FirebaseError } from 'firebase/app';
 import { AppFooter, Brand } from '../components/Brand';
 import { WakeArt } from '../components/WorkoutArt';
 
-export const LoginPage = ({ welcome = false }: { welcome?: boolean }) => {
+export const LoginPage = ({ welcome = false, onConnectStart }: { welcome?: boolean; onConnectStart?: () => void }) => {
   const { signInWithGoogle, signInWithEmail, resetPassword } = useAuth();
   
   // Form state
@@ -136,7 +136,7 @@ export const LoginPage = ({ welcome = false }: { welcome?: boolean }) => {
               {welcome ? <>
                 <h2>Check your PBs.</h2>
                 <p className="pb-auth-intro">Connect your Concept2 Logbook to see your training.</p>
-                <ConnectConcept2 />
+                <ConnectConcept2 onStart={onConnectStart} />
                 <WorkoutPrivacyNotice />
                 <Link className="pb-text-button" to="/login">Sign in to PB Dash</Link>
               </> : <>
