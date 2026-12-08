@@ -29,7 +29,12 @@ function callbackIsAllowed(callback: unknown): callback is string {
   const project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
   const callbacks = project === 'pb-dash'
     ? ['https://pbdash.pressthe8.com/auth/callback']
-    : ['http://localhost:5173/auth/callback', 'https://dev--pb-dash.netlify.app/auth/callback', 'https://pbdash.pages.dev/auth/callback'];
+    : [
+      'http://localhost:5173/auth/callback',
+      'https://dev--pb-dash.netlify.app/auth/callback',
+      'https://pbdash.pages.dev/auth/callback',
+      'https://dev.pbdash.pages.dev/auth/callback',
+    ];
   return typeof callback === 'string' && callbacks.includes(callback);
 }
 
