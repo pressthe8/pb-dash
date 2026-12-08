@@ -457,7 +457,7 @@ export function drawWake(ctx: CanvasRenderingContext2D, width: number, height: n
 }
 
 
-export async function shareReviewPoster(review: ReviewSummary): Promise<void> {
+export async function shareReviewPoster(review: ReviewSummary, firstName?: string | null): Promise<void> {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -479,7 +479,7 @@ export async function shareReviewPoster(review: ReviewSummary): Promise<void> {
   ctx.textAlign = 'right';
   text('pbdash.pressthe8.com', 1003, 103, '700 25px monospace', accent);
   ctx.textAlign = 'left';
-  text('Your year', 69, 275, 'italic 142px Georgia');
+  text(firstName ? `${firstName}’s year` : 'Your year', 69, 275, 'italic 142px Georgia');
   text('on the erg.', 69, 404, 'italic 142px Georgia');
   text(annualDistance(review.meters), 69, 588, '700 153px sans-serif');
   text('TOTAL DISTANCE', 78, 646, '700 28px monospace', accent);

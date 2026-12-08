@@ -102,3 +102,12 @@ export const lookupWorkouts = onCall<{ connectionId: string; ids: number[] }>({
   await readConnection();
   return { workouts, missing };
 });
+
+export const readLogbookFirstName = onCall<{ connectionId: string }>({
+  secrets: concept2Secrets,
+}, async request => {
+  const { owner, session, readConnection } = await openWorkoutSession(request);
+  const { id, firstName } = await session.getUser();
+  if (id !== owner || await readConnection() !== owner) throw reauthRequired();
+  return { firstName };
+});

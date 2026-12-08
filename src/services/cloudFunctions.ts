@@ -14,6 +14,8 @@ export const cloud = {
   completeConnection: (code: string, state: string) =>
     call<{ code: string; state: string }, ConnectionStatus>('completeConcept2Connection', { code, state }),
   connection: () => call<void, ConnectionStatus>('getConcept2Connection', undefined),
+  readLogbookFirstName: (connectionId: string) =>
+    call<{ connectionId: string }, { firstName: string | null }>('readLogbookFirstName', { connectionId }),
   disconnect: () => call<void, void>('disconnectConcept2', undefined),
   readPage: (connectionId: string, page: number, updatedAfter?: string) =>
     call<{ connectionId: string; page: number; updatedAfter?: string }, {

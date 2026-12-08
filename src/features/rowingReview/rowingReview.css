@@ -199,9 +199,27 @@
 .rowing-review .overview-stats div { border-top: 1px solid #528d84; padding: 8px 0 0; }
 .rowing-review .overview-stats dd { margin: 0; color: #f2fffa; font-weight: 680; line-height: 1.2; font-size: clamp(1.14rem, 2.7vw, 2rem); white-space: nowrap; letter-spacing: -.04em; }
 .rowing-review .overview-stats dt { color: #b2e3da; font-size: .8rem; margin-top: 3px; }
-.rowing-review .review-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
-.rowing-review .status { font-size: .85rem; color: #eafeac; margin: 12px 0 0; }
-.rowing-review .status:empty { display: none; }
+.rowing-review .review-footer {
+  display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px;
+}
+.rowing-review .review-footer .button { min-height: 44px; }
+.rowing-review .review-actions, .rowing-review .review-share-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+}
+.rowing-review .review-share {
+  padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #191622;
+}
+.rowing-review .review-share-controls { gap: 4px 12px; }
+.rowing-review .share-name {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding-inline: 4px; color: var(--muted); font-size: .85rem; cursor: pointer;
+}
+.rowing-review .share-name input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #dfff80; }
+.rowing-review .review-share .status { font-size: .85rem; color: #eafeac; margin: 0; }
+.rowing-review .review-share .status:not(:empty) { margin: 8px 4px 0; }
+@media (max-width: 640px) {
+  .rowing-review .review-footer { flex-direction: column; gap: 8px; margin-top: 12px; }
+}
 @media (max-width: 820px) {
   .rowing-review .mast { margin-bottom: 17px; }
   .rowing-review .stage { min-height: 660px; height: auto; }
@@ -268,7 +286,6 @@
 .rowing-review .overview-stats dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 475px) {
   .rowing-review .mast-tools { gap: 8px; }
-  .rowing-review .review-actions .button { min-height: 36px; padding: 6px 8px; font-size: .76rem; }
 }
 
 .rowing-review .overview-stats div { display: flex; flex-direction: column; }

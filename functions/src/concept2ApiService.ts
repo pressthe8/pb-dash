@@ -137,16 +137,21 @@ export class Concept2ApiService {
       return { workouts: result.data, totalPages: pagination.total_pages, total: pagination.total, startedAt };
     };
 
+    async function getUser() {
+      const response = await request('');
+      requireSuccess(response);
+      const user = (await response.json())?.data;
+      const id: unknown = user?.id;
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+        throw new HttpsError('unavailable', 'Could not verify the connected Concept2 account.');
+      }
+      const firstName = typeof user.first_name === 'string' ? user.first_name.trim() : '';
+      return { id, firstName: firstName || null };
+    }
+
     return {
-      getUserId: async (): Promise<number> => {
-        const response = await request('');
-        requireSuccess(response);
-        const id = (await response.json())?.data?.id;
-        if (!Number.isSafeInteger(id) || id <= 0) {
-          throw new HttpsError('unavailable', 'Could not verify the connected Concept2 account.');
-        }
-        return id;
-      },
+      getUserId: async () => (await getUser()).id,
+      getUser,
       getResult: async (id: number): Promise<Concept2Result | null> => {
         const response = await request('/results/' + id);
         if (response.status === 404) return null;
