@@ -48,12 +48,12 @@ function DistanceCounter({ meters, unit }: { meters: number; unit: 'm' | 'km' })
   return <p className="count">{unit === 'm' ? number(Math.floor(meters)) : wholeKm(meters)}<span className="unit">{unit}</span></p>;
 }
 
-function Rhythm({ review, cursor, visible }: { review: ReviewSummary; cursor: number; visible: number }) {
+function Rhythm({ review, cursor, visible, firstName }: { review: ReviewSummary; cursor: number; visible: number; firstName?: string | null }) {
   return (
     <>
       <div className="copy">
         <p className="kicker">RowErg · {calendarRange(review.window.through)} {REVIEW_YEAR}</p>
-        <h2>You showed up.</h2>
+        <h2>{firstName ? `${firstName}, you showed up.` : 'You showed up.'}</h2>
         <p className="count" aria-hidden="true">{pad(review.daysRowed[visible])}</p>
         <p className="metric-label"><span className="nosight">{number(review.activeDays)} </span>{review.activeDays === 1 ? 'Day' : 'Days'} on the erg</p>
         <p className="note">{number(review.sessions)} {review.sessions === 1 ? 'session' : 'sessions'} logged.</p>
@@ -209,12 +209,12 @@ function Compare({ review, prior, progress }: { review: ReviewSummary; prior: Ye
   );
 }
 
-function Overview({ review, elapsed }: { review: ReviewSummary; elapsed: number }) {
+function Overview({ review, elapsed, firstName }: { review: ReviewSummary; elapsed: number; firstName?: string | null }) {
   return (
     <>
       <Artwork draw={(context, width, height) => drawWake(context, width, height, clamp(elapsed / 7300), window.matchMedia('(max-width: 820px)').matches)} />
       <div className="copy">
-        <p className="kicker">RowErg · {fullRange}</p><h2>Your year<br />on the erg.</h2>
+        <p className="kicker">RowErg · {fullRange}</p><h2>{firstName ? `${firstName}’s year` : 'Your year'}<br />on the erg.</h2>
         <DistanceCounter meters={review.meters} unit={review.meters < 1000 ? 'm' : 'km'} />
         <p className="metric-label">Total distance</p>
         {!yearComplete(review) && <p className="overview-cutoff">Stats through {throughLabel(review)}</p>}
@@ -228,11 +228,15 @@ function Overview({ review, elapsed }: { review: ReviewSummary; elapsed: number 
   );
 }
 
-export function ReviewPlayer({ review, controls, sample }: { review: ReviewSummary; controls?: ReactNode; sample?: boolean }) {
+export function ReviewPlayer({ review, controls, sample, firstName }: {
+  review: ReviewSummary; controls?: ReactNode; sample?: boolean; firstName?: string | null;
+}) {
   const chapters = useMemo(() => reviewChapters(review), [review]);
   const player = useReviewPlayback(chapters);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
+  const [nameToShare, setNameToShare] = useState<string | null>(null);
+  const includeName = Boolean(firstName && nameToShare === firstName);
   const { chapter, index, elapsed, playing, jump } = player;
   const progress = clamp(elapsed / chapter.duration);
   const cursor = clamp(progress / .63) * DAYS_IN_REVIEW;
@@ -243,7 +247,7 @@ export function ReviewPlayer({ review, controls, sample }: { review: ReviewSumma
     setExporting(true);
     setExportMessage('');
     try {
-      await shareReviewPoster(review);
+      await shareReviewPoster(review, includeName ? firstName : null);
     } catch {
       setExportMessage('Could not share the overview image. Try again.');
     } finally {
@@ -255,6 +259,10 @@ export function ReviewPlayer({ review, controls, sample }: { review: ReviewSumma
     <ReviewFrame sample={sample} controls={controls} footerActions={
       <>
       <button className="button" type="button" onClick={() => jump(0, true)}>Replay</button>
+      {firstName && <label className="share-name">
+        <input type="checkbox" checked={includeName} onChange={event => setNameToShare(event.target.checked ? firstName : null)} />
+        Include my first name
+      </label>}
       <button className="button primary" type="button" disabled={exporting} onClick={exportPng}>{exporting ? 'Preparing image…' : 'Share'}</button>
       </>
     }>
@@ -267,12 +275,12 @@ export function ReviewPlayer({ review, controls, sample }: { review: ReviewSumma
       </nav>
       <section className="stage" data-scene={chapter.id} aria-label="Animated review">
         <article key={chapter.id} className="scene" data-chapter={chapter.id} style={cssVars({ '--entry': entry, '--lift': (1 - entry) * 13 + 'px' })}>
-          {chapter.id === 'rhythm' && <Rhythm review={review} cursor={cursor} visible={visible} />}
+          {chapter.id === 'rhythm' && <Rhythm review={review} cursor={cursor} visible={visible} firstName={firstName} />}
           {chapter.id === 'distance' && <Distance review={review} cursor={cursor} visible={visible} />}
           {chapter.id === 'longest' && review.longest && <Longest row={review.longest} total={review.meters} progress={progress} />}
           {chapter.id === 'time' && <Time review={review} progress={progress} />}
           {chapter.id === 'compare' && review.prior && <Compare review={review} prior={review.prior} progress={progress} />}
-          {chapter.id === 'overview' && <Overview review={review} elapsed={elapsed} />}
+          {chapter.id === 'overview' && <Overview review={review} elapsed={elapsed} firstName={firstName} />}
         </article>
       </section>
       <p className="status" role="status">{exportMessage}</p>

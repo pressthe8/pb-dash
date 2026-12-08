@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { useAuth } from '../../hooks/useAuth';
+import { cloud } from '../../services/cloudFunctions';
 import { REVIEW_START, reviewWindow, summarizeReview, type ReviewSummary } from './reviewData';
 import { fullRange } from './reviewPresentation';
 import { ReviewFrame, ReviewPlayer } from './ReviewPlayer';
@@ -21,10 +22,10 @@ function LoadingReview({ controls }: { controls?: ReactNode }) {
   );
 }
 
-function ReviewResult({ review, controls, sample, connected }: {
-  review: ReviewSummary; controls?: ReactNode; sample?: string; connected: boolean;
+function ReviewResult({ review, controls, sample, connected, firstName }: {
+  review: ReviewSummary; controls?: ReactNode; sample?: string; connected: boolean; firstName?: string | null;
 }) {
-  if (review.sessions > 0) return <ReviewPlayer review={review} controls={controls} sample={!!sample} />;
+  if (review.sessions > 0) return <ReviewPlayer review={review} controls={controls} sample={!!sample} firstName={firstName} />;
 
   return (
     <ReviewFrame controls={controls} sample={!!sample}>
@@ -53,7 +54,19 @@ function OwnerReview({ controls }: { controls?: ReactNode }) {
       workout.date < window.endExclusive), window);
   }, [history]);
 
-  if (review) return <ReviewResult review={review} controls={controls} connected={connection.connected} />;
+  const connectionId = connection.connected && review?.sessions ? connection.connectionId : null;
+  const [profile, setProfile] = useState<{ connectionId: string; firstName: string | null } | null>(null);
+  useEffect(() => {
+    if (!connectionId) return;
+    let active = true;
+    void cloud.readLogbookFirstName(connectionId).then(({ firstName }) => {
+      if (active) setProfile({ connectionId, firstName });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [connectionId]);
+
+  if (review) return <ReviewResult review={review} controls={controls} connected={connection.connected}
+    firstName={profile?.connectionId === connectionId ? profile.firstName : null} />;
   if (progress) return <LoadingReview controls={controls} />;
   return (
     <ReviewFrame controls={controls}>
