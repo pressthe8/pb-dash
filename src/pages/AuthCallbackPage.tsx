@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
+import { reportBrowserEvent } from '../services/browserTelemetry';
 import { useAuth } from '../hooks/useAuth';
 import { AppFooter, Brand } from '../components/Brand';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -23,10 +24,12 @@ export function AuthCallbackPage() {
     const code = query.get('code');
     const state = query.get('state');
     if (!user) {
+      reportBrowserEvent('oauth_session_lost');
       setError('Your PB Dash session was lost. Start the Concept2 connection again.');
       return;
     }
     if (query.has('error') || !code || !state) {
+      reportBrowserEvent('oauth_callback_incomplete');
       setError('Concept2 didn’t complete the connection. You can try again from your dashboard.');
       return;
     }
@@ -34,7 +37,11 @@ export function AuthCallbackPage() {
     attempt.current ??= completeConnection(code, state).then(() => { void refreshHistory().catch(() => {}); });
     attempt.current.then(
       () => { if (current) navigate('/dashboard', { replace: true }); },
-      () => { if (current) setError('Couldn’t verify your Concept2 connection. Start the connection again.'); },
+      () => {
+        if (!current) return;
+        reportBrowserEvent('oauth_callback_failed');
+        setError('Couldn’t verify your Concept2 connection. Start the connection again.');
+      },
     );
     return () => { current = false; };
   }, [user, loading, navigate, completeConnection, refreshHistory]);

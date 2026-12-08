@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import type { ConnectionStatus } from '../../functions/src/types';
+import { reportBrowserEvent } from '../services/browserTelemetry';
 import { cloud, needsReconnect } from '../services/cloudFunctions';
 import { clearHistory, commitHistory, forgetTemporaryHistory, HistoryChanged, readHistory } from '../services/deviceHistory';
 import { fetchHistory, type HistorySnapshot } from '../../functions/src/historySync';
@@ -115,6 +116,7 @@ export function useAuthProvider(): AuthContextType {
         return result;
       } catch (error) {
         if (stillCurrent()) {
+          if (!(error instanceof HistoryChanged)) reportBrowserEvent('workout_sync_failed');
           if (error instanceof HistoryChanged || needsReconnect(error)) {
             const status = await cloud.connection().catch(() => null);
             const { record, temporary } = await readHistory(uid);
@@ -161,7 +163,10 @@ export function useAuthProvider(): AuthContextType {
         if (!signedIn) return;
         const uid = signedIn.uid;
         const [status, saved, { record, temporary }] = await Promise.all([
-          cloud.connection().catch(() => null),
+          cloud.connection().catch(() => {
+            reportBrowserEvent('connection_status_failed');
+            return null;
+          }),
           loadPreferences(signedIn).catch(() => defaultPreferences),
           readHistory(uid),
         ]);
@@ -182,6 +187,7 @@ export function useAuthProvider(): AuthContextType {
       }
     }, () => {
       if (!disposed) {
+        reportBrowserEvent('session_restore_failed');
         setHistoryError('Couldn’t restore your PB Dash session. Reload to try again.');
         setLoading(false);
       }
@@ -246,10 +252,20 @@ export function useAuthProvider(): AuthContextType {
       if (!auth.currentUser) {
         if (!guestEntryEnabled) throw new Error('New guest connections are temporarily paused.');
         startingGuest.current ??= signInAnonymously(auth).finally(() => { startingGuest.current = null; });
-        await startingGuest.current;
+        try {
+          await startingGuest.current;
+        } catch (error) {
+          reportBrowserEvent('guest_sign_in_failed');
+          throw error;
+        }
       }
-      const { authorizationUrl } = await cloud.beginConnection();
-      window.location.assign(authorizationUrl);
+      try {
+        const { authorizationUrl } = await cloud.beginConnection();
+        window.location.assign(authorizationUrl);
+      } catch (error) {
+        reportBrowserEvent('connection_start_failed');
+        throw error;
+      }
     },
     completeConnection: async (code, state) => {
       const uid = auth.currentUser?.uid;
