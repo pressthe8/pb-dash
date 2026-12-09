@@ -8,7 +8,6 @@ import { requireActiveAccount } from './accountDeletionState';
 import { Concept2ApiService, concept2AuthorizationUrl, concept2ClientId, concept2Secrets } from './concept2ApiService';
 import { concept2TokenRef } from './concept2Tokens';
 import { recordFlowEvent } from './flowEvents';
-import { notifyLogbookConnection, slackWebhookUrl } from './slackNotifications';
 import type { ConnectionStatus } from './types';
 
 const db = getFirestore();
@@ -127,12 +126,11 @@ async function completeConnection(request: CallableRequest<{ code: string; state
     return previous.exists;
   });
   recordFlowEvent(reconnect ? 'reconnected' : 'connected');
-  await notifyLogbookConnection(reconnect);
   return { connected: true, reconnectRequired: false, connectionId, concept2UserId } satisfies ConnectionStatus;
 }
 
 export const completeConcept2Connection = onCall<{ code: string; state: string }>({
-  secrets: [...concept2Secrets, slackWebhookUrl],
+  secrets: concept2Secrets,
 }, async request => {
   try {
     return await completeConnection(request);
